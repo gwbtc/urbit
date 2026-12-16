@@ -1012,7 +1012,7 @@ jobs:
           path: ./gw-vere
 
   # =============================================================
-  # Build comet-miner + gw-onboard for each platform
+  # Build comet-miner for each platform
   # =============================================================
   build-extras:
     name: "Build extras: ${{ matrix.target }}"
@@ -1081,54 +1081,6 @@ jobs:
         with:
           name: comet-miner-${{ matrix.target }}
           path: ./comet_miner
-
-      - name: Checkout gwbtc/groundwire (for onboarding script)
-        uses: actions/checkout@v4
-        with:
-          repository: gwbtc/groundwire
-          ref: ${{ inputs.groundwire_ref || env.GROUNDWIRE_BRANCH }}
-          path: gwbtc-groundwire-onboard
-          token: ${{ secrets.GH_PAT_RELEASE || github.token }}
-
-      - name: Set up Python for PyInstaller
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-
-      - name: Build gw-onboard
-        run: |
-          BOOTING_DIR=gwbtc-groundwire-onboard/onboarding/booting
-          if [[ "$OSTYPE" == darwin* ]]; then
-            sed -i '' 's|VERE_BIN = .*|VERE_BIN = "./gw-vere"|' "$BOOTING_DIR/gw-onboard.py"
-            sed -i '' 's|COMET_MINER_BIN = .*|COMET_MINER_BIN = "./comet_miner"|' "$BOOTING_DIR/gw-onboard.py"
-          else
-            sed -i 's|VERE_BIN = .*|VERE_BIN = "./gw-vere"|' "$BOOTING_DIR/gw-onboard.py"
-            sed -i 's|COMET_MINER_BIN = .*|COMET_MINER_BIN = "./comet_miner"|' "$BOOTING_DIR/gw-onboard.py"
-          fi
-          pip install pyinstaller requests embit PyNaCl cffi mmh3 bitstring bitarray
-          pyinstaller --onefile --name gw-onboard \
-            --hidden-import _cffi_backend \
-            --collect-all cffi \
-            --hidden-import nacl.bindings \
-            --hidden-import nacl._sodium \
-            --hidden-import embit.util.secp256k1 \
-            --hidden-import bitstring.bitstore_bitarray \
-            --hidden-import bitstring.bitstore_bitarray_helpers \
-            --hidden-import bitstring.bitstore_common_helpers \
-            --hidden-import bitstring.bitstore_tibs \
-            --hidden-import bitstring.bitstore_tibs_helpers \
-            --hidden-import bitarray \
-            --hidden-import bitarray._bitarray \
-            --hidden-import bitarray._util \
-            --hidden-import mmh3 \
-            "$BOOTING_DIR/gw-onboard.py"
-          chmod +x dist/gw-onboard
-
-      - name: Upload gw-onboard
-        uses: actions/upload-artifact@v4
-        with:
-          name: gw-onboard-${{ matrix.target }}
-          path: dist/gw-onboard
 
   # =============================================================
   # Build tcp-sidecar for each platform
@@ -1398,8 +1350,6 @@ jobs:
             cp "./artifacts/gw-vere-${target}/gw-vere" "pkg-${target}/gw-vere"
             cp "./artifacts/comet-miner-${target}/comet_miner" "pkg-${target}/comet_miner"
             chmod +x "pkg-${target}/gw-vere" "pkg-${target}/comet_miner"
-            cp "./artifacts/gw-onboard-${target}/gw-onboard" "pkg-${target}/gw-onboard"
-            chmod +x "pkg-${target}/gw-onboard"
             cp "./artifacts/gw-tcp-sidecar-${target}/tcp-sidecar" "pkg-${target}/tcp-sidecar"
             chmod +x "pkg-${target}/tcp-sidecar"
             # The installer's shared helpers and its per-ship supervisor.
@@ -1439,7 +1389,7 @@ jobs:
             # that every boot.sh refuses, and the first anyone would hear of
             # it is a failed install; this is the same lesson as the desk
             # commits above, applied to the thing users actually download.
-            for want in gw-vere gw-base.pill comet_miner gw-onboard \
+            for want in gw-vere gw-base.pill comet_miner \
                         tcp-sidecar gwlib.sh gwsup.sh requirements.txt \
                         causeway boot.sh causeway-src/causeway.py \
                         causeway-src/causeway_tui.py causeway-src/pyproject.toml; do
@@ -1453,7 +1403,7 @@ jobs:
           done
 
       # Until now nothing in a release carried a checksum: not the pill, not
-      # gw-vere, not comet_miner, not gw-onboard, not the tarballs.  The only
+      # gw-vere, not comet_miner, not the tarballs.  The only
       # thing authenticating a download was GitHub's TLS -- and the thing
       # people actually run is `curl -fsSL .../boot.sh | bash`, ~1,000 lines
       # executing as them and installing a daemon that mediates all their
@@ -1530,7 +1480,8 @@ jobs:
           - \`gw-vere\` — Urbit runtime
           - \`gw-base.pill\` — Brass pill
           - \`comet_miner\` — Comet miner
-          - \`gw-onboard\` — Onboarding script
+          - \`causeway\` — mints a confidential comet
+          - \`boot.sh\` — the installer
           - \`tcp-sidecar\` — TCP sidecar (gwbtc/tcp-sidecar@${TCP_SIDECAR_REF}); the light client's only Bitcoin transport, statically linked
           - \`gwlib.sh\`, \`gwsup.sh\` — the installer's shared helpers and its per-ship supervisor, installed and run by \`causeway/public/boot.sh\`
           - \`requirements.txt\` — Python dependencies (\`pip install -r requirements.txt\`)
@@ -1548,7 +1499,7 @@ jobs:
           tarballs, so it is a check against a bad download and a stable thing
           to pin — not a defence against a compromised GitHub.
 
-          Usage: \`tar xzf groundwire-<platform>.tar.gz && ./gw-onboard\`
+          Usage: \`tar xzf groundwire-<platform>.tar.gz && ./boot.sh\`
           - \`groundwire-linux-x86_64.tar.gz\`
           - \`groundwire-linux-aarch64.tar.gz\`
           - \`groundwire-macos-aarch64.tar.gz\`"
